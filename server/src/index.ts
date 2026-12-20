@@ -13,7 +13,7 @@ import { selectFileStore } from './storage/file-store.js';
 import { selectMailer } from './mail/mailer.js';
 
 const port = Number(process.env.PORT ?? 3000);
-const { kind, parser } = selectParser(process.env);
+const { kind, model: aiModel, parser } = selectParser(process.env);
 const { suggester } = selectSuggester(process.env);
 const verifier = selectVerifier(process.env);
 const { kind: storeKind, store: fileStore } = selectFileStore(process.env);
@@ -77,7 +77,7 @@ const authKind =
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(
     `AAbill server listening on :${info.port}` +
-      `(AI: ${kind} / DB: ${repoKind} / Auth: ${authKind} / Store: ${storeKind}` +
+      `(AI: ${kind}:${aiModel} / DB: ${repoKind} / Auth: ${authKind} / Store: ${storeKind}` +
       ` / Mail: ${mailKind} / 邮箱验证: ${verificationRequired ? '开' : '关'})`,
   );
 });

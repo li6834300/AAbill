@@ -1,5 +1,6 @@
 import { createMockSuggester } from './mock-suggester.js';
 import { createOpenAISuggester } from './openai-suggester.js';
+import { resolveOpenAIConfig } from './openai-config.js';
 
 /**
  * 给模型看的候选商品。
@@ -32,16 +33,16 @@ export interface ClaimSuggester {
 
 export function selectSuggester(env: Record<string, string | undefined>): {
   kind: 'mock' | 'openai';
+  model: string;
   suggester: ClaimSuggester;
 } {
   if (env.OPENAI_API_KEY && env.AI_PROVIDER !== 'mock') {
+    const cfg = resolveOpenAIConfig(env);
     return {
       kind: 'openai',
-      suggester: createOpenAISuggester({
-        apiKey: env.OPENAI_API_KEY,
-        model: env.OPENAI_MODEL?.trim() || 'gpt-4.1',
-      }),
+      model: cfg.model,
+      suggester: createOpenAISuggester({ apiKey: env.OPENAI_API_KEY, ...cfg }),
     };
   }
-  return { kind: 'mock', suggester: createMockSuggester() };
+  return { kind: 'mock', model: 'mock', suggester: createMockSuggester() };
 }

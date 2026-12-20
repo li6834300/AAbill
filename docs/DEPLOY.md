@@ -29,7 +29,7 @@ npm run typecheck
 | API | https://aabill-api-3aba7ff414b5.herokuapp.com | ✓ /health、真 OpenAI、Neon、Cloudinary、迁移自动跑 |
 | 网页 | https://aabill.vercel.app | ✓ 公开、SPA 深链回退、指向线上 API、CORS 通 |
 
-- Heroku config vars 已设:DATABASE_URL / OPENAI_API_KEY / OPENAI_MODEL / CLOUDINARY_URL / JWT_SECRET;**未设 ALLOW_DEV_LOGIN(生产安全)**。
+- Heroku config vars 已设:DATABASE_URL / OPENAI_API_KEY / CLOUDINARY_URL / JWT_SECRET / GOOGLE_CLIENT_ID;**OPENAI_MODEL 不设**(用代码默认 gpt-5.5@low,启动日志 `AI: openai:<模型>` 可确认);**未设 ALLOW_DEV_LOGIN(生产安全)**。
 - Vercel 用 Build Output API(`--prebuilt`)部署静态导出;`config.json` 里 filesystem 优先 + 回退 index.html。
 - 部署保护(Deployment Protection)已在 aabill 项目关闭,公开可访问。
 
@@ -50,7 +50,10 @@ git push heroku main
 cd ../..
 npm run deploy:web:check
 cd apps/mobile
-EXPO_PUBLIC_API_URL=https://aabill-api-3aba7ff414b5.herokuapp.com npx expo export --platform web
+EXPO_PUBLIC_API_URL=https://aabill-api-3aba7ff414b5.herokuapp.com \
+  EXPO_PUBLIC_GOOGLE_CLIENT_ID="$(heroku config:get GOOGLE_CLIENT_ID -a aabill-api)" \
+  EXPO_PUBLIC_BUILD_SHA="$(git rev-parse --short HEAD)" \
+  npx expo export --platform web   # 首页标题旁显示 v<app.json 版本> · <提交号>
 # 把 dist 内容放进 .vercel/output/static,配 config.json,然后:
 npx vercel@latest deploy --prebuilt --prod --token "$VERSAL_TOKEN"
 ```
@@ -79,12 +82,12 @@ heroku git:remote -a aabill-api # 关联 git remote
 | --- | --- |
 | `DATABASE_URL` | Neon 连接串(.env 里现成的) |
 | `OPENAI_API_KEY` | OpenAI(.env 里现成的) |
-| `OPENAI_MODEL` | `gpt-4o`(可选) |
+| `OPENAI_MODEL` | 不设(默认 gpt-5.5 + effort low,见 tdd-log 016);要试别的模型再设,配合 `OPENAI_REASONING_EFFORT` |
 | `CLOUDINARY_URL` | Cloudinary(.env 里现成的) |
 | `JWT_SECRET` | 强随机串,如 `openssl rand -hex 32` 生成 |
 
 ```bash
-heroku config:set DATABASE_URL='...' OPENAI_API_KEY='...' CLOUDINARY_URL='...' JWT_SECRET='...' OPENAI_MODEL='gpt-4o'
+heroku config:set DATABASE_URL='...' OPENAI_API_KEY='...' CLOUDINARY_URL='...' JWT_SECRET='...'
 ```
 
 **绝不要设** `ALLOW_DEV_LOGIN` —— 那是本地开发的"邮箱即登录",生产开了等于没鉴权。

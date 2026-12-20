@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reasoningField } from './openai-config.js';
 import type { ClaimSuggester, SuggestInput } from './suggester.js';
 
 const SYSTEM_PROMPT = [
@@ -23,6 +24,7 @@ const ResultSchema = z.object({
 export function createOpenAISuggester(opts: {
   apiKey: string;
   model: string;
+  reasoningEffort?: string;
 }): ClaimSuggester {
   return {
     async suggestItems({ fileBase64, mimeType, candidates }: SuggestInput) {
@@ -42,7 +44,9 @@ export function createOpenAISuggester(opts: {
         body: JSON.stringify({
           model: opts.model,
           instructions: SYSTEM_PROMPT,
-          max_output_tokens: 2000,
+          // 推理模型的思考 token 也计入此上限;2000 可能被思考吃光
+          max_output_tokens: 8000,
+          ...reasoningField(opts.reasoningEffort),
           input: [
             {
               role: 'user',
