@@ -29,6 +29,7 @@ import {
   validate,
 } from '@aabill/core';
 import { Hono, type MiddlewareHandler } from 'hono';
+import { type Outcome, withKeepAlive } from './keepalive.js';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
 import { createMockParser } from './ai/mock.js';
@@ -72,6 +73,10 @@ export interface AppDeps {
   verificationRequired?: boolean;
   /** 验证链接指向的前端地址 */
   appBaseUrl?: string;
+  /** 识别超过这么久仍未完成就开始保活(Heroku 30s 路由超时之前) */
+  keepAliveAfterMs?: number;
+  /** 保活期间写空格的间隔(Heroku 首字节后是 55s 滚动窗口) */
+  keepAliveEveryMs?: number;
   parser?: ReceiptParser;
   verifier?: IdentityVerifier;
   jwtSecret?: string;
@@ -209,6 +214,8 @@ export function createApp({
   mailer = createConsoleMailer(),
   verificationRequired = true,
   appBaseUrl = 'http://localhost:8081',
+  keepAliveAfterMs = 20_000,
+  keepAliveEveryMs = 10_000,
 }: AppDeps) {
   const app = new Hono<Env>();
   app.use('*', cors());
@@ -833,56 +840,63 @@ export function createApp({
       }
     }
 
-    let receipt;
-    try {
-      receipt = await parser.parseReceipt(parsed.data);
-    } catch (err) {
-      // 识别失败不扣额度:钱没花出结果,不该记在用户头上
-      return c.json({ error: `识别失败: ${String(err)}` }, 502);
-    }
+    // AI 调用可能超过 Heroku 的 30s 路由超时(新模型 22~34s),交给保活包装
+    const work = async (): Promise<Outcome> => {
+      let receipt;
+      try {
+        receipt = await parser.parseReceipt(parsed.data);
+      } catch (err) {
+        // 识别失败不扣额度:钱没花出结果,不该记在用户头上
+        return { status: 502, body: { error: `识别失败: ${String(err)}` } };
+      }
 
-    // 识别成功才落扣减标记
-    if (isFirstParse) bill.quotaChargedAt = now().toISOString();
+      // 识别成功才落扣减标记
+      if (isFirstParse) bill.quotaChargedAt = now().toISOString();
 
-    // 存原始发票供回看(PRD §5.4)。存储失败不阻断识别 —— 存图是次要功能。
-    try {
-      const url = await fileStore.save(parsed.data);
-      if (url) bill.invoiceUrl = url;
-    } catch (err) {
-      console.warn('发票存储失败(继续识别):', String(err));
-    }
+      // 存原始发票供回看(PRD §5.4)。存储失败不阻断识别 —— 存图是次要功能。
+      try {
+        const url = await fileStore.save(parsed.data);
+        if (url) bill.invoiceUrl = url;
+      } catch (err) {
+        console.warn('发票存储失败(继续识别):', String(err));
+      }
 
-    // AI 输出的十进制字符串在此边界统一转整数(ADR 0003);
-    // 印刷行总额存 printedLineNetCents,validate 可 0 差额对账。
-    const aiItems: Item[] = receipt.items.map((it) => ({
-      id: crypto.randomUUID(),
-      source: 'ai',
-      name: it.name,
-      nameTranslated: it.nameTranslated,
-      qtyMilli: toMilli(it.qty),
-      unit: it.unit,
-      unitPriceMilli: toMilli(it.unitPriceNet),
-      printedLineNetCents: toCents(it.lineNet),
-      taxClass: it.taxClass,
-      isShared: false,
-    }));
-    bill.items = [...bill.items.filter((i) => i.source !== 'ai'), ...aiItems];
-    bill.translationLang = parsed.data.lang;
-    // 税制:AI 读出即用,但**不覆盖**已确定的值 —— 人工设定优先于重新识别
-    if (bill.taxCountry === null && receipt.detectedTaxCountry !== 'UNKNOWN') {
-      bill.taxCountry = receipt.detectedTaxCountry;
-    }
-    // 税率:发票印刷值优先,读不出回落到国家表。国家读不出但税率读得出也能算钱。
-    bill.taxRates = ratesFrom(receipt.detectedRates, bill.taxCountry);
-    bill.printedTotals = {
-      netCents: toCents(receipt.totals.net),
-      vatByClass: {
-        A: toCents(receipt.totals.vatA),
-        B: toCents(receipt.totals.vatB),
-      },
-      grossCents: toCents(receipt.totals.gross),
+      // AI 输出的十进制字符串在此边界统一转整数(ADR 0003);
+      // 印刷行总额存 printedLineNetCents,validate 可 0 差额对账。
+      const aiItems: Item[] = receipt.items.map((it) => ({
+        id: crypto.randomUUID(),
+        source: 'ai',
+        name: it.name,
+        nameTranslated: it.nameTranslated,
+        qtyMilli: toMilli(it.qty),
+        unit: it.unit,
+        unitPriceMilli: toMilli(it.unitPriceNet),
+        printedLineNetCents: toCents(it.lineNet),
+        taxClass: it.taxClass,
+        isShared: false,
+      }));
+      bill.items = [...bill.items.filter((i) => i.source !== 'ai'), ...aiItems];
+      bill.translationLang = parsed.data.lang;
+      // 税制:AI 读出即用,但**不覆盖**已确定的值 —— 人工设定优先于重新识别
+      if (
+        bill.taxCountry === null &&
+        receipt.detectedTaxCountry !== 'UNKNOWN'
+      ) {
+        bill.taxCountry = receipt.detectedTaxCountry;
+      }
+      // 税率:发票印刷值优先,读不出回落到国家表。国家读不出但税率读得出也能算钱。
+      bill.taxRates = ratesFrom(receipt.detectedRates, bill.taxCountry);
+      bill.printedTotals = {
+        netCents: toCents(receipt.totals.net),
+        vatByClass: {
+          A: toCents(receipt.totals.vatA),
+          B: toCents(receipt.totals.vatB),
+        },
+        grossCents: toCents(receipt.totals.gross),
+      };
+      return { status: 200, body: await repo.save(bill) };
     };
-    return c.json(await repo.save(bill));
+    return withKeepAlive(work(), keepAliveAfterMs, keepAliveEveryMs);
   });
 
   app.post('/bills/:id/lock', async (c) => {

@@ -207,8 +207,20 @@ export const api = {
     }),
   getBill: (id: string) => req<Bill>(`/bills/${id}`),
   /** lang 决定商品译名的语言,并记在账单上(切界面语言不重译,需重新识别) */
-  parse: (id: string, fileBase64: string, mimeType: string, lang: Lang) =>
-    req<Bill>(`/bills/${id}/parse`, json({ fileBase64, mimeType, lang })),
+  parse: async (
+    id: string,
+    fileBase64: string,
+    mimeType: string,
+    lang: Lang,
+  ) => {
+    const data = await req<Bill | { error: string }>(
+      `/bills/${id}/parse`,
+      json({ fileBase64, mimeType, lang }),
+    );
+    // 识别慢时服务端已先回 200 保活,失败只能写在 body.error 里
+    if ('error' in data) throw new Error(`API 502: ${JSON.stringify(data)}`);
+    return data;
+  },
   putTotals: (id: string, totals: PrintedTotals) =>
     req<Bill>(`/bills/${id}/totals`, {
       method: 'PUT',
