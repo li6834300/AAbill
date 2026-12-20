@@ -1,5 +1,6 @@
 import { ParsedReceiptSchema } from '@aabill/api-types';
 import { z } from 'zod';
+import { reasoningField } from './openai-config.js';
 import type { ParseInput, ReceiptParser } from './provider.js';
 
 const LANG_NAMES: Record<string, string> = {
@@ -51,6 +52,7 @@ function fileContentPart({ fileBase64, mimeType }: ParseInput) {
 export function createOpenAIParser(opts: {
   apiKey: string;
   model: string;
+  reasoningEffort?: string;
 }): ReceiptParser {
   return {
     async parseReceipt(input: ParseInput) {
@@ -65,6 +67,7 @@ export function createOpenAIParser(opts: {
           instructions: systemPrompt(input.lang ?? 'en'),
           // 长发票(几十行)输出可能很长,给足空间以免被默认上限截断
           max_output_tokens: 16000,
+          ...reasoningField(opts.reasoningEffort),
           input: [
             {
               role: 'user',
