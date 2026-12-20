@@ -10,6 +10,7 @@ import { VerificationNotice } from '../components/VerificationNotice';
 import { QuotaBadge } from '../components/QuotaBadge';
 import { clearToken, getToken } from '../lib/auth';
 import { Button, Card, Input, Screen, Text } from '../components/ui';
+import { VersionTag } from '../components/VersionTag';
 import { ChevronRight, Receipt } from '../components/icons';
 import { ReceiptMascot } from '../components/characters/ReceiptMascot';
 import { color, radius, space } from '../theme/tokens';
@@ -144,6 +145,7 @@ export default function BillListScreen() {
           <Text variant="display" latin>
             AAbill
           </Text>
+          <VersionTag />
         </View>
         <Text variant="body" tone="muted" style={styles.tagline}>
           {t('login.tagline')}
@@ -192,9 +194,12 @@ export default function BillListScreen() {
   return (
     <Screen gap={space.base}>
       <View style={styles.headerRow}>
-        <Text variant="heading" tone="display">
-          {t('bills.mine')}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text variant="heading" tone="display">
+            {t('bills.mine')}
+          </Text>
+          <VersionTag />
+        </View>
         <Button label={t('bills.logout')} variant="ghost" onPress={logout} />
       </View>
       {me && <QuotaBadge quota={me.quota} />}
@@ -283,6 +288,7 @@ export default function BillListScreen() {
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingTop: space.lg },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   logoDot: {
     width: 44,
     height: 44,
