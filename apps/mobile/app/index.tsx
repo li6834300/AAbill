@@ -77,9 +77,13 @@ export default function BillListScreen() {
     setAuthError(null);
     try {
       if (mode === 'register') {
-        // 注册不再直接登录:必须先去邮箱点验证链接
-        await api.register(mail, password);
-        setPendingEmail(mail);
+        // 配了发信通道:去邮箱点验证链接;没配:注册即开通,直接进
+        const result = await api.register(mail, password);
+        if ('signedIn' in result) {
+          onLoggedIn();
+          return;
+        }
+        setPendingEmail(result.email);
         setResent(false);
         return;
       }
