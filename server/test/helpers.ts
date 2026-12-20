@@ -22,6 +22,8 @@ export function testApp(
     parser?: ReceiptParser;
     fileStore?: FileStore;
     suggester?: ClaimSuggester;
+    keepAliveAfterMs?: number;
+    keepAliveEveryMs?: number;
   } = {},
 ) {
   return createApp({
@@ -29,6 +31,12 @@ export function testApp(
     ...(deps.parser ? { parser: deps.parser } : {}),
     ...(deps.fileStore ? { fileStore: deps.fileStore } : {}),
     ...(deps.suggester ? { suggester: deps.suggester } : {}),
+    ...(deps.keepAliveAfterMs !== undefined
+      ? { keepAliveAfterMs: deps.keepAliveAfterMs }
+      : {}),
+    ...(deps.keepAliveEveryMs !== undefined
+      ? { keepAliveEveryMs: deps.keepAliveEveryMs }
+      : {}),
     jwtSecret: TEST_SECRET,
     verifier: createMockVerifier(MOCK_IDENTITIES),
   });
