@@ -9,7 +9,7 @@ import { createOpenAISuggester } from '../src/ai/openai-suggester.js';
 import { selectParser } from '../src/ai/provider.js';
 import { selectSuggester } from '../src/ai/suggester.js';
 
-// tdd-log 011:gpt-4.1 对同一张 48 行多页 Metro 发票三次识别,
+// tdd-log 016:gpt-4.1 对同一张 48 行多页 Metro 发票三次识别,
 // 分别读出 16 行(差 -469.61 €)、48 行(差 -0.01 €)、48 行(差 -12.72 €)—— 不稳定。
 // gpt-5.5 + reasoning effort low:48 行、差 0.01~0.03 €、~22s,
 // 在 Heroku 路由 30s 超时之内(gpt-6.x 同样准,但 ~35s 会被掐断)。

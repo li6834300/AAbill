@@ -1,6 +1,6 @@
 /**
  * OpenAI 模型与推理强度的唯一配置入口(识别与认领建议共用)。
- * 选型依据见 docs/tdd-log/011-model-upgrade.md:gpt-5.5 + low 在真实多页发票上
+ * 选型依据见 docs/tdd-log/016-model-upgrade.md:gpt-5.5 + low 在真实多页发票上
  * 48/48 行、差 0.01~0.03 €、~22s,落在 Heroku 30s 路由超时之内。
  */
 export const DEFAULT_OPENAI_MODEL = 'gpt-5.5';
